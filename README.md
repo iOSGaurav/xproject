@@ -43,7 +43,6 @@ feature code compiled directly into the Xcode project.
 - `XProject/DevKit/Plugin` - plugin API, SDK, manifest parsing, dependency
   resolution, command execution, permission brokering, and runtime registry.
 - `XProject/Docs` - contributor-facing project documentation.
-- `docs/superpowers/specs` - implementation design notes and feature specs.
 - `.github` - issue templates, pull request template, and CI workflows.
 
 ## Architecture
@@ -92,7 +91,6 @@ For more setup detail, see
 - `XProject/Docs/Architecture/OVERVIEW.md` - architecture and module map.
 - `XProject/Docs/Contributing/GETTING_STARTED.md` - local setup guide.
 - `CONTRIBUTING.md` - contribution workflow.
-- `docs/superpowers/specs/2026-08-04-json-module-design.md` - JSON module
   design and implementation notes.
 
 ## Development Notes

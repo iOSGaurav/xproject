@@ -29,7 +29,6 @@ contribution expectations.
 
 ## Related Docs
 
-- [JSON Module Design](../../docs/superpowers/specs/2026-08-04-json-module-design.md)
   - implementation notes for the JSON feature.
 
 ## Documentation Goals
