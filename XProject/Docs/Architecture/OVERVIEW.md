@@ -10,7 +10,12 @@ state, shared UI, persistence, infrastructure, and plugin runtime code.
 - `RootView` owns `AppModel`, renders the feature rail, and switches between
   top-level feature scenes.
 - `AppSection` defines the visible app sections: Workspaces, Projects, Git,
-  JSON, and Utilities.
+  JSON, API, Network, Database, Firebase, Utilities, Xcode, SwiftUI, Assets,
+  Accessibility, Search, Reports, Analyzer, and Settings.
+- Two cross-cutting surfaces sit above every section, both owned by `AppModel`:
+  the global ⌘K command palette (`CommandPaletteStore`, extensible
+  `PaletteCommandProvider`s) and the in-app notification inbox
+  (`NotificationCenterStore`, shown via the feature-rail bell).
 - `AppSchema` gathers persistent model types from feature modules and builds the
   shared SwiftData `ModelContainer`.
 
@@ -45,6 +50,17 @@ Stateless tool modules keep their state in scene-owned stores:
   diffing, converters, and a three-panel scene with an inspector.
 - Utilities: `UtilityTool` categories and focused tool views in a split-view
   layout.
+
+Settings is a persisted feature with one deliberate difference: its store is
+owned by the app composition root, not the scene, because preferences apply
+window-wide. `SettingsPersistence.models`, `SettingsRepositoryProtocol`,
+`SwiftDataSettingsRepository` (a singleton JSON-blob record), and `SettingsStore`
+follow the standard seam; `SettingsStore` also derives the live `Theme` the shell
+projects into the environment. Panes cover appearance, keyboard shortcuts (with
+an AppKit `NSViewRepresentable` recorder), AI providers, plugins, updates, and
+developer options. AI API keys never touch SwiftData — they live in a
+`SecureStore` (Keychain-backed `KeychainSecureStore`, with an in-memory variant
+for tests and previews), and only a non-secret presence flag is persisted.
 
 ## Data Flow
 

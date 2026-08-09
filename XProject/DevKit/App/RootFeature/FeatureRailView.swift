@@ -3,6 +3,7 @@ import SwiftUI
 /// The far-left activity rail that switches between top-level feature sections.
 struct FeatureRailView: View {
     @Binding var selection: AppSection
+    let notificationCenter: NotificationCenterStore
 
     var body: some View {
         VStack(spacing: Spacing.xSmall) {
@@ -10,6 +11,8 @@ struct FeatureRailView: View {
                 button(for: section)
             }
             Spacer()
+            NotificationBellButton(store: notificationCenter)
+                .padding(.bottom, Spacing.xSmall)
         }
         .padding(.vertical, Spacing.small)
         .frame(width: 76)

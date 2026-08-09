@@ -14,6 +14,7 @@ public enum AppSchema {
         WorkspacePersistence.models
             + ProjectsPersistence.models
             + GitPersistence.models
+            + SettingsPersistence.models
     }
 
     /// Builds the shared `ModelContainer`.

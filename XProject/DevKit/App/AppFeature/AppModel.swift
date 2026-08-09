@@ -14,6 +14,15 @@ public final class AppModel {
 
     public let container: ModelContainer
     public let pluginRegistry: PluginRegistry
+    /// The app-wide settings store. Owned here rather than by the Settings scene
+    /// because appearance and other preferences apply window-wide, whether or not
+    /// the Settings section is on screen.
+    public let settingsStore: SettingsStore
+    /// The global ⌘K command palette. Owned here so a single surface spans every
+    /// feature; its providers are wired in ``bootstrap()``.
+    public let commandPalette = CommandPaletteStore()
+    /// The app-wide in-app notification inbox.
+    public let notificationCenter = NotificationCenterStore()
     public var selectedSection: AppSection = .workspaces
 
     /// Non-nil when the on-disk store failed and an in-memory fallback is in use.
@@ -31,7 +40,48 @@ public final class AppModel {
             self.storageWarning = "The on-disk data store could not be opened; changes will not be saved."
         }
         self.pluginRegistry = PluginRegistry(hostVersion: Self.hostVersion)
+        self.settingsStore = SettingsStore(
+            repository: SwiftDataSettingsRepository(modelContainer: self.container),
+            secureStore: KeychainSecureStore()
+        )
         logger.info("AppModel initialized (\(AppSchema.models.count) models).")
+    }
+
+    /// Loads persisted settings and activates plugins. Called once when the root
+    /// view appears.
+    public func bootstrap() async {
+        await settingsStore.load()
+        configureCommandPalette()
+        if let storageWarning {
+            notificationCenter.post(
+                title: "Storage Unavailable",
+                message: storageWarning,
+                level: .warning,
+                source: "Storage"
+            )
+        }
+        await bootstrapPlugins()
+        let pluginCount = await pluginRegistry.allInstalled().count
+        if pluginCount > 0 {
+            notificationCenter.post(
+                title: "Plugins Ready",
+                message: "\(pluginCount) plugin\(pluginCount == 1 ? "" : "s") loaded.",
+                level: .success,
+                source: "Plugins"
+            )
+        }
+    }
+
+    /// Wires the command palette's providers now that all dependencies exist.
+    private func configureCommandPalette() {
+        let projectsRepository = SwiftDataProjectsRepository(modelContainer: container)
+        commandPalette.configure(providers: [
+            NavigationCommandProvider { [weak self] section in self?.selectedSection = section },
+            ProjectsCommandProvider(repository: projectsRepository) { [weak self] _ in
+                self?.selectedSection = .projects
+            },
+            PluginCommandProvider(registry: pluginRegistry),
+        ])
     }
 
     /// Discovers and activates plugins from the standard plugins directory.
