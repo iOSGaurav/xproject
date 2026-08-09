@@ -12,20 +12,39 @@ public struct RootView: View {
 
     public var body: some View {
         @Bindable var model = model
+        let theme = model.settingsStore.theme
 
         VStack(spacing: 0) {
             if let warning = model.storageWarning {
                 warningBanner(warning)
             }
             HStack(spacing: 0) {
-                FeatureRailView(selection: $model.selectedSection)
+                FeatureRailView(
+                    selection: $model.selectedSection,
+                    notificationCenter: model.notificationCenter
+                )
                 Divider()
                 featureScene
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .frame(minWidth: 960, minHeight: 600)
-        .task { await model.bootstrapPlugins() }
+        .background(commandPaletteHotkey)
+        .overlay { CommandPaletteOverlay(store: model.commandPalette) }
+        .tint(theme.accentColor)
+        .preferredColorScheme(theme.appearance.colorScheme)
+        .environment(\.theme, theme)
+        .task { await model.bootstrap() }
+    }
+
+    /// A zero-size button whose sole purpose is to register the global ⌘K
+    /// shortcut that toggles the command palette.
+    private var commandPaletteHotkey: some View {
+        Button("Toggle Command Palette") { model.commandPalette.toggle() }
+            .keyboardShortcut("k", modifiers: .command)
+            .opacity(0)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -39,8 +58,39 @@ public struct RootView: View {
             GitScene(container: model.container)
         case .json:
             JSONScene()
+        case .api:
+            APIClientScene()
+        case .network:
+            NetworkToolsScene()
+        case .database:
+            DatabaseScene()
+        case .firebase:
+            FirebaseScene()
         case .utilities:
             UtilitiesScene()
+        case .xcode:
+            XcodeToolsScene()
+        case .swiftui:
+            SwiftUIToolsScene()
+        case .assets:
+            AssetToolsScene()
+        case .accessibility:
+            AccessibilityScene()
+        case .search:
+            SearchScene(
+                container: model.container,
+                pluginRegistry: model.pluginRegistry,
+                onNavigate: { model.selectedSection = $0 }
+            )
+        case .reporting:
+            ReportingScene(
+                container: model.container,
+                pluginRegistry: model.pluginRegistry
+            )
+        case .analyzer:
+            StaticAnalyzerScene()
+        case .settings:
+            SettingsScene(store: model.settingsStore, pluginRegistry: model.pluginRegistry)
         }
     }
 

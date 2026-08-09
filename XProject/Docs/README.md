@@ -26,6 +26,31 @@ contribution expectations.
   YAML/XML/CSV conversion subsets.
 - Utilities - generators, encoders, converters, and text tools for common
   developer tasks.
+- Settings - appearance and theming, rebindable keyboard shortcuts, AI provider
+  management with Keychain-stored credentials, plugin enable/permission control,
+  update preferences, and developer options.
+- Command Palette - global ⌘K launcher with fuzzy search over navigation,
+  projects, and plugin commands.
+- Search - global search across projects, workspaces, plugins, and project files
+  (reveals matches in Finder).
+- Notifications - in-app inbox surfaced from the feature-rail bell.
+- Reports - build Projects/Plugins/Environment reports and export to Markdown,
+  HTML, JSON, CSV, or PDF.
+- Analyzer - scan a Swift source tree for force unwraps, empty catches, TODOs,
+  long lines, and more, with severity filtering and export.
+- Xcode - simulator manager, DerivedData cleaner, and provisioning-profile
+  inspector.
+- SwiftUI - SF Symbols browser, color/typography/spacing reference, and a
+  light/dark/Dynamic Type/RTL preview canvas.
+- Accessibility - WCAG contrast checker, design-system palette audit, and live
+  accessibility-settings status.
+- API - a REST client with environment variables, history, and a response
+  viewer.
+- Network - DNS lookup, ping, port scanning, and TLS certificate inspection.
+- Database - open a SQLite file read-only, browse tables, run queries, and
+  export results.
+- Assets - browse images, view dimensions and sizes, and find duplicate files.
+- Firebase - inspect a GoogleService-Info.plist or google-services.json.
 
 ## Related Docs
 

@@ -23,6 +23,7 @@ public struct DevKitLogger: Sendable {
         case analyzer
         case security
         case search
+        case settings
     }
 
     /// The reverse-DNS subsystem shared by all DevKit logs.
