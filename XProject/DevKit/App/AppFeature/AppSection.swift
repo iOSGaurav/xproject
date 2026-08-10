@@ -16,6 +16,7 @@ public enum AppSection: String, Sendable, CaseIterable, Identifiable {
     case firebase
     case utilities
     case xcode
+    case push
     case swiftui
     case assets
     case accessibility
@@ -38,6 +39,7 @@ public enum AppSection: String, Sendable, CaseIterable, Identifiable {
         case .firebase: "Firebase"
         case .utilities: "Utilities"
         case .xcode: "Xcode"
+        case .push: "Push"
         case .swiftui: "SwiftUI"
         case .assets: "Assets"
         case .accessibility: "Access"
@@ -60,6 +62,7 @@ public enum AppSection: String, Sendable, CaseIterable, Identifiable {
         case .firebase: "flame"
         case .utilities: "wrench.and.screwdriver"
         case .xcode: "hammer"
+        case .push: "bell.badge"
         case .swiftui: "swift"
         case .assets: "photo.stack"
         case .accessibility: "accessibility"

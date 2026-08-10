@@ -70,6 +70,8 @@ public struct RootView: View {
             UtilitiesScene()
         case .xcode:
             XcodeToolsScene()
+        case .push:
+            PushTesterScene()
         case .swiftui:
             SwiftUIToolsScene()
         case .assets:
