@@ -60,6 +60,8 @@ public struct RootView: View {
             JSONScene()
         case .api:
             APIClientScene()
+        case .mock:
+            MockServerScene()
         case .network:
             NetworkToolsScene()
         case .database:
