@@ -37,8 +37,9 @@ enum ModelLanguage: String, CaseIterable, Identifiable {
 /// Generates typed model declarations from a ``JSONValue``.
 ///
 /// Infers a struct-per-object schema (merging the fields of arrays of objects,
-/// marking sometimes-absent or null fields optional) and renders it as idiomatic
-/// code for the chosen language.
+/// marking sometimes-absent or null fields optional), promotes small sets of
+/// repeated string values to enums, and renders idiomatic code — including
+/// `fromJson`/`toJson` for Dart.
 struct ModelCodeGenerator {
     let language: ModelLanguage
     let rootName: String
@@ -49,30 +50,38 @@ struct ModelCodeGenerator {
         guard !builder.structs.isEmpty else {
             return "// Provide a JSON object, or an array of objects, to generate models."
         }
-        return render(builder.structs)
+        return render(structs: builder.structs, enums: builder.enums)
     }
 
     // MARK: Rendering
 
-    private func render(_ structs: [SchemaBuilder.StructDef]) -> String {
+    private func render(structs: [SchemaBuilder.StructDef], enums: [SchemaBuilder.EnumDef]) -> String {
         switch language {
-        case .swift: renderSwift(structs)
-        case .kotlin: renderKotlin(structs)
-        case .typescript: renderTypeScript(structs)
-        case .go: renderGo(structs)
-        case .python: renderPython(structs)
-        case .dart: renderDart(structs)
+        case .swift: renderSwift(structs, enums)
+        case .kotlin: renderKotlin(structs, enums)
+        case .typescript: renderTypeScript(structs, enums)
+        case .go: renderGo(structs, enums)
+        case .python: renderPython(structs, enums)
+        case .dart: renderDart(structs) // Dart treats enums as String (see dartType)
         }
     }
 
-    private func renderSwift(_ structs: [SchemaBuilder.StructDef]) -> String {
-        structs.map { def in
+    private func renderSwift(_ structs: [SchemaBuilder.StructDef], _ enums: [SchemaBuilder.EnumDef]) -> String {
+        var blocks = enums.map { def -> String in
+            var lines = ["enum \(def.name): String, Codable {"]
+            for value in def.values {
+                let name = Naming.camelCase(value)
+                lines.append(name == value ? "    case \(name)" : "    case \(name) = \"\(value)\"")
+            }
+            lines.append("}")
+            return lines.joined(separator: "\n")
+        }
+        blocks += structs.map { def in
             var lines = ["struct \(def.name): Codable {"]
             var codingKeys: [(String, String)] = []
             for field in def.fields {
                 let name = Naming.camelCase(field.key)
-                let type = swiftType(field.type) + (field.optional ? "?" : "")
-                lines.append("    let \(name): \(type)")
+                lines.append("    let \(name): \(swiftType(field.type))\(field.optional ? "?" : "")")
                 if name != field.key { codingKeys.append((name, field.key)) }
             }
             if !codingKeys.isEmpty {
@@ -85,80 +94,156 @@ struct ModelCodeGenerator {
             }
             lines.append("}")
             return lines.joined(separator: "\n")
-        }.joined(separator: "\n\n") + "\n"
+        }
+        return blocks.joined(separator: "\n\n") + "\n"
     }
 
-    private func renderKotlin(_ structs: [SchemaBuilder.StructDef]) -> String {
-        let body = structs.map { def in
-            var lines = ["@Serializable", "data class \(def.name)("]
+    private func renderKotlin(_ structs: [SchemaBuilder.StructDef], _ enums: [SchemaBuilder.EnumDef]) -> String {
+        var blocks = enums.map { def -> String in
+            let cases = def.values.map { value -> String in
+                let name = Naming.camelCase(value)
+                return name == value ? "    \(name)" : "    @SerialName(\"\(value)\") \(name)"
+            }
+            return "@Serializable\nenum class \(def.name) {\n\(cases.joined(separator: ",\n"))\n}"
+        }
+        blocks += structs.map { def in
             let fields = def.fields.map { field -> String in
                 let name = Naming.camelCase(field.key)
-                let type = kotlinType(field.type) + (field.optional ? "? = null" : "")
                 let annotation = name != field.key ? "@SerialName(\"\(field.key)\") " : ""
-                return "    \(annotation)val \(name): \(type)"
+                return "    \(annotation)val \(name): \(kotlinType(field.type))\(field.optional ? "? = null" : "")"
             }
-            lines.append(fields.joined(separator: ",\n"))
-            lines.append(")")
-            return lines.joined(separator: "\n")
-        }.joined(separator: "\n\n")
-        return "import kotlinx.serialization.Serializable\nimport kotlinx.serialization.SerialName\n\n" + body + "\n"
+            return "@Serializable\ndata class \(def.name)(\n\(fields.joined(separator: ",\n"))\n)"
+        }
+        return "import kotlinx.serialization.Serializable\nimport kotlinx.serialization.SerialName\n\n"
+            + blocks.joined(separator: "\n\n") + "\n"
     }
 
-    private func renderTypeScript(_ structs: [SchemaBuilder.StructDef]) -> String {
-        structs.map { def in
+    private func renderTypeScript(_ structs: [SchemaBuilder.StructDef], _ enums: [SchemaBuilder.EnumDef]) -> String {
+        var blocks = enums.map { def in
+            "export type \(def.name) = \(def.values.map { "\"\($0)\"" }.joined(separator: " | "));"
+        }
+        blocks += structs.map { def in
             var lines = ["export interface \(def.name) {"]
             for field in def.fields {
-                let optional = field.optional ? "?" : ""
-                lines.append("  \(tsKey(field.key))\(optional): \(tsType(field.type));")
+                lines.append("  \(tsKey(field.key))\(field.optional ? "?" : ""): \(tsType(field.type));")
             }
             lines.append("}")
             return lines.joined(separator: "\n")
-        }.joined(separator: "\n\n") + "\n"
+        }
+        return blocks.joined(separator: "\n\n") + "\n"
     }
 
-    private func renderGo(_ structs: [SchemaBuilder.StructDef]) -> String {
-        structs.map { def in
+    private func renderGo(_ structs: [SchemaBuilder.StructDef], _ enums: [SchemaBuilder.EnumDef]) -> String {
+        var blocks = enums.map { def -> String in
+            var lines = ["type \(def.name) string", "", "const ("]
+            for value in def.values {
+                lines.append("\t\(def.name)\(Naming.pascalCase(value)) \(def.name) = \"\(value)\"")
+            }
+            lines.append(")")
+            return lines.joined(separator: "\n")
+        }
+        blocks += structs.map { def in
             var lines = ["type \(def.name) struct {"]
             for field in def.fields {
-                let name = Naming.pascalCase(field.key)
                 let omit = field.optional ? ",omitempty" : ""
-                lines.append("\t\(name) \(goType(field.type)) `json:\"\(field.key)\(omit)\"`")
+                lines.append("\t\(Naming.pascalCase(field.key)) \(goType(field.type)) `json:\"\(field.key)\(omit)\"`")
             }
             lines.append("}")
             return lines.joined(separator: "\n")
-        }.joined(separator: "\n\n") + "\n"
+        }
+        return blocks.joined(separator: "\n\n") + "\n"
     }
 
-    private func renderPython(_ structs: [SchemaBuilder.StructDef]) -> String {
-        let body = structs.map { def in
+    private func renderPython(_ structs: [SchemaBuilder.StructDef], _ enums: [SchemaBuilder.EnumDef]) -> String {
+        var blocks = enums.map { def -> String in
+            var lines = ["class \(def.name)(str, Enum):"]
+            for value in def.values {
+                lines.append("    \(Naming.upperSnake(value)) = \"\(value)\"")
+            }
+            return lines.joined(separator: "\n")
+        }
+        blocks += structs.map { def in
             var lines = ["@dataclass", "class \(def.name):"]
-            let required = def.fields.filter { !$0.optional }
-            let optional = def.fields.filter(\.optional)
-            for field in required {
+            for field in def.fields where !field.optional {
                 lines.append("    \(Naming.snakeCase(field.key)): \(pythonType(field.type))")
             }
-            for field in optional {
+            for field in def.fields where field.optional {
                 lines.append("    \(Naming.snakeCase(field.key)): Optional[\(pythonType(field.type))] = None")
             }
             if def.fields.isEmpty { lines.append("    pass") }
             return lines.joined(separator: "\n")
-        }.joined(separator: "\n\n\n")
-        return "from dataclasses import dataclass\nfrom typing import Any, List, Optional\n\n\n" + body + "\n"
+        }
+        return "from dataclasses import dataclass\nfrom enum import Enum\nfrom typing import Any, List, Optional\n\n\n"
+            + blocks.joined(separator: "\n\n\n") + "\n"
     }
 
     private func renderDart(_ structs: [SchemaBuilder.StructDef]) -> String {
         structs.map { def in
             var lines = ["class \(def.name) {"]
             for field in def.fields {
-                let type = dartType(field.type) + (field.optional ? "?" : "")
-                lines.append("  final \(type) \(Naming.camelCase(field.key));")
+                lines.append("  final \(dartType(field.type))\(field.optional ? "?" : "") \(Naming.camelCase(field.key));")
             }
-            let params = def.fields.map { "    \($0.optional ? "" : "required ")this.\(Naming.camelCase($0.key)),  " }.joined(separator: "\n")
+            let params = def.fields
+                .map { "    \($0.optional ? "" : "required ")this.\(Naming.camelCase($0.key))," }
+                .joined(separator: "\n")
             lines.append("")
             lines.append("  \(def.name)({\n\(params)\n  });")
+
+            lines.append("")
+            lines.append("  factory \(def.name).fromJson(Map<String, dynamic> json) => \(def.name)(")
+            for field in def.fields {
+                lines.append("    \(Naming.camelCase(field.key)): \(dartFromJson(field)),")
+            }
+            lines.append("  );")
+
+            lines.append("")
+            lines.append("  Map<String, dynamic> toJson() => {")
+            for field in def.fields {
+                lines.append("    '\(field.key)': \(dartToJson(field)),")
+            }
+            lines.append("  };")
             lines.append("}")
             return lines.joined(separator: "\n")
         }.joined(separator: "\n\n") + "\n"
+    }
+
+    // MARK: Dart JSON expressions
+
+    private func dartFromJson(_ field: SchemaBuilder.Field) -> String {
+        let access = "json['\(field.key)']"
+        switch field.type {
+        case let .named(name):
+            let expr = "\(name).fromJson(\(access) as Map<String, dynamic>)"
+            return field.optional ? "\(access) == null ? null : \(expr)" : expr
+        case let .array(element):
+            switch element {
+            case let .named(name):
+                let expr = "(\(access) as List).map((e) => \(name).fromJson(e as Map<String, dynamic>)).toList()"
+                return field.optional ? "\(access) == null ? null : \(expr)" : expr
+            default:
+                let expr = "(\(access) as List).cast<\(dartType(element))>()"
+                return field.optional ? "\(access) == null ? null : \(expr)" : expr
+            }
+        default:
+            return "\(access) as \(dartType(field.type))\(field.optional ? "?" : "")"
+        }
+    }
+
+    private func dartToJson(_ field: SchemaBuilder.Field) -> String {
+        let name = Naming.camelCase(field.key)
+        switch field.type {
+        case .named:
+            return field.optional ? "\(name)?.toJson()" : "\(name).toJson()"
+        case let .array(element):
+            if case .named = element {
+                return field.optional
+                    ? "\(name)?.map((e) => e.toJson()).toList()"
+                    : "\(name).map((e) => e.toJson()).toList()"
+            }
+            return name
+        default:
+            return name
+        }
     }
 
     // MARK: Type maps
@@ -170,7 +255,7 @@ struct ModelCodeGenerator {
         case .double: "Double"
         case .bool: "Bool"
         case .any: "String"
-        case let .named(name): name
+        case let .named(name), let .enumeration(name): name
         case let .array(element): "[\(swiftType(element))]"
         }
     }
@@ -182,7 +267,7 @@ struct ModelCodeGenerator {
         case .double: "Double"
         case .bool: "Boolean"
         case .any: "String"
-        case let .named(name): name
+        case let .named(name), let .enumeration(name): name
         case let .array(element): "List<\(kotlinType(element))>"
         }
     }
@@ -193,7 +278,7 @@ struct ModelCodeGenerator {
         case .int, .double: "number"
         case .bool: "boolean"
         case .any: "any"
-        case let .named(name): name
+        case let .named(name), let .enumeration(name): name
         case let .array(element): "\(tsType(element))[]"
         }
     }
@@ -205,7 +290,7 @@ struct ModelCodeGenerator {
         case .double: "float64"
         case .bool: "bool"
         case .any: "interface{}"
-        case let .named(name): name
+        case let .named(name), let .enumeration(name): name
         case let .array(element): "[]\(goType(element))"
         }
     }
@@ -217,7 +302,7 @@ struct ModelCodeGenerator {
         case .double: "float"
         case .bool: "bool"
         case .any: "Any"
-        case let .named(name): name
+        case let .named(name), let .enumeration(name): name
         case let .array(element): "List[\(pythonType(element))]"
         }
     }
@@ -229,13 +314,15 @@ struct ModelCodeGenerator {
         case .double: "double"
         case .bool: "bool"
         case .any: "dynamic"
+        case .enumeration: "String" // Dart renders enum-typed fields as String
         case let .named(name): name
         case let .array(element): "List<\(dartType(element))>"
         }
     }
 
     private func tsKey(_ key: String) -> String {
-        let isIdentifier = !key.isEmpty && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" }
+        let isIdentifier = !key.isEmpty
+            && key.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" || $0 == "$" }
             && !(key.first?.isNumber ?? false)
         return isIdentifier ? key : "\"\(key)\""
     }
@@ -247,6 +334,7 @@ private struct SchemaBuilder {
     indirect enum TypeRef {
         case string, int, double, bool, any
         case named(String)
+        case enumeration(String)
         case array(TypeRef)
     }
 
@@ -261,7 +349,13 @@ private struct SchemaBuilder {
         let fields: [Field]
     }
 
+    struct EnumDef {
+        let name: String
+        let values: [String]
+    }
+
     private(set) var structs: [StructDef] = []
+    private(set) var enums: [EnumDef] = []
     private var usedNames: Set<String> = []
 
     mutating func reference(for value: JSONValue, suggestedName: String) -> TypeRef {
@@ -271,7 +365,7 @@ private struct SchemaBuilder {
         case .bool: return .bool
         case .null: return .any
         case let .object(members):
-            return objectReference(members: members, suggestedName: suggestedName, optionalKeys: [])
+            return objectReference(members: members, suggestedName: suggestedName, optionalKeys: [], enumKeys: [:])
         case let .array(elements):
             guard let first = elements.first else { return .array(.any) }
             let objectMembers = elements.compactMap { element -> [JSONMember]? in
@@ -279,23 +373,50 @@ private struct SchemaBuilder {
                 return nil
             }
             if objectMembers.count == elements.count {
-                let (merged, optionalKeys) = Self.merge(objectMembers)
-                return .array(objectReference(members: merged, suggestedName: Naming.singular(suggestedName), optionalKeys: optionalKeys))
+                let merged = Self.merge(objectMembers)
+                return .array(objectReference(
+                    members: merged.members,
+                    suggestedName: Naming.singular(suggestedName),
+                    optionalKeys: merged.optionalKeys,
+                    enumKeys: merged.enumKeys
+                ))
+            }
+            let stringValues = elements.compactMap { element -> String? in
+                if case let .string(value) = element { return value }
+                return nil
+            }
+            if stringValues.count == elements.count, let cases = Self.enumCases(stringValues) {
+                return .array(makeEnum(suggestedName: Naming.singular(suggestedName), values: cases))
             }
             return .array(reference(for: first, suggestedName: Naming.singular(suggestedName)))
         }
     }
 
-    private mutating func objectReference(members: [JSONMember], suggestedName: String, optionalKeys: Set<String>) -> TypeRef {
+    private mutating func objectReference(
+        members: [JSONMember],
+        suggestedName: String,
+        optionalKeys: Set<String>,
+        enumKeys: [String: [String]]
+    ) -> TypeRef {
         let name = uniqueName(Naming.pascalCase(Naming.singular(suggestedName)))
         var fields: [Field] = []
         for member in members {
-            let ref = reference(for: member.value, suggestedName: member.key)
             let isNull = if case .null = member.value { true } else { false }
-            fields.append(Field(key: member.key, type: ref, optional: isNull || optionalKeys.contains(member.key)))
+            let type: TypeRef = if case .string = member.value, let cases = enumKeys[member.key] {
+                makeEnum(suggestedName: member.key, values: cases)
+            } else {
+                reference(for: member.value, suggestedName: member.key)
+            }
+            fields.append(Field(key: member.key, type: type, optional: isNull || optionalKeys.contains(member.key)))
         }
         structs.append(StructDef(name: name, fields: fields))
         return .named(name)
+    }
+
+    private mutating func makeEnum(suggestedName: String, values: [String]) -> TypeRef {
+        let name = uniqueName(Naming.pascalCase(suggestedName))
+        enums.append(EnumDef(name: name, values: values))
+        return .enumeration(name)
     }
 
     private mutating func uniqueName(_ base: String) -> String {
@@ -310,13 +431,15 @@ private struct SchemaBuilder {
         return candidate
     }
 
-    /// Merges the members of several objects into one, preferring the first
-    /// non-null value per key and marking keys that are missing or null optional.
-    private static func merge(_ objects: [[JSONMember]]) -> (members: [JSONMember], optionalKeys: Set<String>) {
+    /// Merges array-of-object members, tracking optional and enum-candidate keys.
+    private static func merge(
+        _ objects: [[JSONMember]]
+    ) -> (members: [JSONMember], optionalKeys: Set<String>, enumKeys: [String: [String]]) {
         var order: [String] = []
         var representative: [String: JSONValue] = [:]
         var presentCount: [String: Int] = [:]
         var nullKeys: Set<String> = []
+        var stringValues: [String: [String]] = [:]
 
         for members in objects {
             for member in members {
@@ -328,6 +451,7 @@ private struct SchemaBuilder {
                 }
                 presentCount[member.key, default: 0] += 1
                 if case .null = member.value { nullKeys.insert(member.key) }
+                if case let .string(value) = member.value { stringValues[member.key, default: []].append(value) }
             }
         }
 
@@ -336,8 +460,28 @@ private struct SchemaBuilder {
         for key in order where (presentCount[key] ?? 0) < total {
             optionalKeys.insert(key)
         }
+
+        var enumKeys: [String: [String]] = [:]
+        for (key, values) in stringValues where values.count == presentCount[key] {
+            if let cases = enumCases(values) { enumKeys[key] = cases }
+        }
+
         let merged = order.map { JSONMember(key: $0, value: representative[$0] ?? .null) }
-        return (merged, optionalKeys)
+        return (merged, optionalKeys, enumKeys)
+    }
+
+    /// Returns the distinct values (first-seen order) when a set of strings looks
+    /// like an enumeration, else `nil`.
+    private static func enumCases(_ values: [String]) -> [String]? {
+        guard values.count >= 3 else { return nil }
+        var seen = Set<String>()
+        var distinct: [String] = []
+        for value in values where seen.insert(value).inserted {
+            distinct.append(value)
+        }
+        guard distinct.count >= 2, distinct.count <= 8 else { return nil }
+        guard distinct.allSatisfy({ (1 ... 40).contains($0.count) && !$0.contains("\n") }) else { return nil }
+        return distinct
     }
 
     private static func isInteger(_ lexeme: String) -> Bool {
@@ -373,6 +517,10 @@ private enum Naming {
             }
         }
         return result.isEmpty ? "field" : result
+    }
+
+    static func upperSnake(_ raw: String) -> String {
+        snakeCase(raw).uppercased()
     }
 
     static func singular(_ raw: String) -> String {
