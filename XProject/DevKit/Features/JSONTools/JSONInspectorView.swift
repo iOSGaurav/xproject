@@ -18,6 +18,7 @@ struct JSONInspectorView: View {
                 case .schema: schema
                 case .diff: diff
                 case .convert: convert
+                case .model: status(store.modelSubjectText)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -185,7 +186,7 @@ struct JSONInspectorView: View {
         }
     }
 
-    private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func labeled(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xxSmall) {
             Text(title).font(Typography.caption).foregroundStyle(.secondary)
             content()

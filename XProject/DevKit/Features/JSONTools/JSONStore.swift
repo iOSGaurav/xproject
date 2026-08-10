@@ -39,6 +39,10 @@ final class JSONStore {
 
     var diffLeftText = JSONSample.diffLeft
     var diffRightText = JSONSample.diffRight
+
+    var modelSubjectText = JSONSample.person
+    var modelRootName = "Root"
+    var modelLanguage: ModelLanguage = .swift
 }
 
 // MARK: - Shared parse helper
@@ -56,7 +60,7 @@ extension JSONStore {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return .empty }
         do {
-            return .success(try JSONParser.parse(text))
+            return try .success(JSONParser.parse(text))
         } catch let error as JSONParseError {
             return .failure(error)
         } catch {
