@@ -23,6 +23,9 @@ public final class AppModel {
     public let commandPalette = CommandPaletteStore()
     /// The app-wide in-app notification inbox.
     public let notificationCenter = NotificationCenterStore()
+    /// The mock server store. Owned here so a running server and its request log
+    /// survive navigating away from the Mock section.
+    public let mockServerStore = MockEndpointStore()
     public var selectedSection: AppSection = .workspaces
 
     /// Non-nil when the on-disk store failed and an in-memory fallback is in use.

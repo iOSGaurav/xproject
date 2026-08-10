@@ -3,11 +3,15 @@ import SwiftUI
 /// The Mock Server feature: define richly-matched endpoints with templated,
 /// file-backed responses, run a local HTTP server, and inspect traffic.
 public struct MockServerScene: View {
-    @State private var store = MockEndpointStore()
+    /// Owned by the app composition root so the running server and its request
+    /// log persist across section navigation.
+    private let store: MockEndpointStore
     @State private var selectedLog: MockRequestLog?
     @State private var showProxy = false
 
-    public init() {}
+    public init(store: MockEndpointStore) {
+        self.store = store
+    }
 
     public var body: some View {
         @Bindable var store = store

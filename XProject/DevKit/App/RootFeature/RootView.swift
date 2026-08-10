@@ -61,7 +61,7 @@ public struct RootView: View {
         case .api:
             APIClientScene()
         case .mock:
-            MockServerScene()
+            MockServerScene(store: model.mockServerStore)
         case .network:
             NetworkToolsScene()
         case .database:
