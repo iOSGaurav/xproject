@@ -4,10 +4,10 @@ This guide helps you get XProject running locally and ready for development.
 
 ## Prerequisites
 
-- Xcode 15 or newer
-- Swift 6 project settings
-- macOS 14 or newer
+- macOS 15 or newer
+- Xcode 16 or newer (Swift 6, strict concurrency)
 - Git installed and available on your `PATH`
+- Xcode command-line tools, for the simulator, DerivedData, and Push tools
 
 ## Clone and Open the Project
 
@@ -22,10 +22,14 @@ In Xcode, select the `XProject` scheme and run the app.
 ## Build and Run
 
 - Build the app target first to confirm the workspace is healthy.
-- Run the app and verify the feature rail shows Workspaces, Projects, Git, JSON,
-  and Utilities.
+- Run the app and verify the feature rail shows the full set of sections
+  (Workspaces, Projects, Git, JSON, API, Mock, Network, Database, Firebase,
+  Utilities, Xcode, Push, SwiftUI, Assets, Accessibility, Search, Reports,
+  Analyzer, Settings) plus the ⌘K command palette and the feature-rail bell.
 - The Git feature operates on local repositories through the Git executable, so
   add a valid repository path when testing that section.
+- Some tools shell out (Xcode, Network, Database, Push); confirm Xcode
+  command-line tools are installed if those sections report a tool error.
 - SwiftData-backed sections create local app data at runtime. Use normal app
   data reset workflows if you need a clean persistence state while testing.
 

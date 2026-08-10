@@ -6,16 +6,21 @@ state, shared UI, persistence, infrastructure, and plugin runtime code.
 
 ## Composition
 
-- `XProjectApp` is the app entry point and opens `RootView`.
-- `RootView` owns `AppModel`, renders the feature rail, and switches between
-  top-level feature scenes.
+- `XProjectApp` is the app entry point. It owns `AppModel`, opens `RootView` in
+  the main window, and adds a `MenuBarExtra` that shows the mock server status —
+  both share the same `AppModel`.
+- `RootView` renders the feature rail and switches between top-level feature
+  scenes. It also mounts the ⌘K command-palette overlay and the toast overlay,
+  and projects the live `Theme` into the environment.
 - `AppSection` defines the visible app sections: Workspaces, Projects, Git,
-  JSON, API, Network, Database, Firebase, Utilities, Xcode, SwiftUI, Assets,
-  Accessibility, Search, Reports, Analyzer, and Settings.
-- Two cross-cutting surfaces sit above every section, both owned by `AppModel`:
-  the global ⌘K command palette (`CommandPaletteStore`, extensible
-  `PaletteCommandProvider`s) and the in-app notification inbox
-  (`NotificationCenterStore`, shown via the feature-rail bell).
+  JSON, API, Mock, Network, Database, Firebase, Utilities, Xcode, Push, SwiftUI,
+  Assets, Accessibility, Search, Reports, Analyzer, and Settings.
+- Cross-cutting surfaces sit above every section, all owned by `AppModel` so they
+  persist across navigation: the global ⌘K command palette (`CommandPaletteStore`,
+  extensible `PaletteCommandProvider`s), the in-app notification inbox
+  (`NotificationCenterStore`, shown via the feature-rail bell), the transient
+  `ToastCenter`, and the `MockEndpointStore` (so a running mock server and its
+  request log survive leaving the Mock section).
 - `AppSchema` gathers persistent model types from feature modules and builds the
   shared SwiftData `ModelContainer`.
 
@@ -26,9 +31,12 @@ state, shared UI, persistence, infrastructure, and plugin runtime code.
 - Features: self-contained feature scenes, stores, views, models, repositories,
   and service contracts.
 - DesignSystem: shared styling tokens, navigation helpers, state views, badges,
-  rows, and the reusable three-panel scene.
-- Core: common types, dependency values, networking, persistence protocols,
-  concurrency utilities, logging, shared domain helpers, and test helpers.
+  rows, the reusable three-panel scene, the syntax-highlighting `CodeEditor`
+  (an `NSTextView` bridge with a line-number gutter), and the `ToastCenter`.
+- Core: common types, dependency values, networking (`HTTPClient`), persistence
+  protocols, concurrency utilities, logging, security (`SecureStore` /
+  `KeychainSecureStore`), process execution (`ProcessService`), shared domain
+  helpers (`FuzzyMatcher`, `SemanticVersion`), and test helpers.
 - Plugin: public plugin API, SDK helpers, manifests, dependency resolution,
   runtime registry, command center, storage, permissions, and process execution.
 
@@ -46,10 +54,15 @@ Persistent feature modules expose models and repository implementations:
 
 Stateless tool modules keep their state in scene-owned stores:
 
-- JSON Tools: `JSONStore`, parser/writer engines, JSONPath, schema validation,
-  diffing, converters, and a three-panel scene with an inspector.
-- Utilities: `UtilityTool` categories and focused tool views in a split-view
-  layout.
+- JSON Tools: `JSONStore`, parser/writer engines, JSONPath, schema validation
+  and generation, one-click `JSONRepair`, `ModelCodeGenerator` (Swift, Kotlin,
+  TypeScript, Go, Python, Dart), diffing, converters, and a three-panel scene.
+- Utilities: `UtilityTool` categories and focused tool views in a split view.
+- API Client, Network Tools, Database, Xcode Tools, Push, SwiftUI Tools, Assets,
+  Accessibility, Search, Reporting, Static Analyzer, Firebase: each is a
+  self-contained module following the same interface/implementation seam. Tools
+  that shell out reuse `Core/DevKitProcess/ProcessService`; the mock server runs
+  a `NWListener`-based HTTP server; exports flow through the Reporting pipeline.
 
 Settings is a persisted feature with one deliberate difference: its store is
 owned by the app composition root, not the scene, because preferences apply

@@ -22,7 +22,9 @@ contribution expectations.
   Finder integration.
 - Git - repository status, diffs, history, branches, stashes, tags, commit
   composition, and sync operations powered by the local Git CLI.
-- JSON Tools - viewer, editor, formatter, JSONPath, schema validation, diff, and
+- JSON Tools - viewer, editor with one-click repair of malformed JSON,
+  formatter, JSONPath, schema validation and generation, model code generation
+  (Swift/Kotlin/TypeScript/Go/Python/Dart with enum inference), diff, and
   YAML/XML/CSV conversion subsets.
 - Utilities - generators, encoders, converters, and text tools for common
   developer tasks.
@@ -33,7 +35,10 @@ contribution expectations.
   projects, and plugin commands.
 - Search - global search across projects, workspaces, plugins, and project files
   (reveals matches in Finder).
-- Notifications - in-app inbox surfaced from the feature-rail bell.
+- Notifications - in-app inbox surfaced from the feature-rail bell, plus
+  transient toast confirmations for actions like copy and save.
+- Menu-bar item - shows the mock server status with start/stop and quick access
+  from the macOS menu bar.
 - Reports - build Projects/Plugins/Environment reports and export to Markdown,
   HTML, JSON, CSV, or PDF.
 - Analyzer - scan a Swift source tree for force unwraps, empty catches, TODOs,
@@ -46,15 +51,16 @@ contribution expectations.
   accessibility-settings status.
 - API - a REST client with environment variables, history, and a response
   viewer.
+- Mock - a local HTTP mock server with path params, query/header match rules,
+  inline or file-backed responses, `{{token}}` templating, response variants, a
+  proxy/record mode, and a live request log.
+- Push - send test push notifications to a booted simulator or a physical device
+  (APNs HTTP/2 with an ES256-signed `.p8`), including rich notifications.
 - Network - DNS lookup, ping, port scanning, and TLS certificate inspection.
 - Database - open a SQLite file read-only, browse tables, run queries, and
   export results.
 - Assets - browse images, view dimensions and sizes, and find duplicate files.
 - Firebase - inspect a GoogleService-Info.plist or google-services.json.
-
-## Related Docs
-
-  - implementation notes for the JSON feature.
 
 ## Documentation Goals
 
