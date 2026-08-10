@@ -83,13 +83,18 @@ struct APIRequestEditorView: View {
                 Text("This request has no body.")
                     .foregroundStyle(Palette.secondaryText)
             } else {
-                TextEditor(text: $store.bodyText)
-                    .font(Typography.code)
+                CodeEditor(text: $store.bodyText, highlightsJSON: store.bodyKind == .json)
                     .frame(minHeight: 160)
                     .overlay(
                         RoundedRectangle(cornerRadius: Radius.small)
                             .strokeBorder(Palette.separator, lineWidth: 1)
                     )
+                if store.bodyKind == .json {
+                    Button("Format JSON", systemImage: "wand.and.stars") {
+                        if let pretty = JSONFormatter.prettyPrinted(store.bodyText) { store.bodyText = pretty }
+                    }
+                    .buttonStyle(.borderless)
+                }
             }
         }
         .padding(Spacing.large)

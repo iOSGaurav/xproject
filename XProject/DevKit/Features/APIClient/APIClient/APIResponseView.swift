@@ -5,6 +5,7 @@ struct APIResponseView: View {
     let state: Loadable<APIResponse>
     @State private var tab: ResponseTab = .body
     @State private var prettyPrint = true
+    @Environment(\.toastCenter) private var toast
 
     private enum ResponseTab: String, CaseIterable, Identifiable {
         case body = "Body"
@@ -70,19 +71,18 @@ struct APIResponseView: View {
                     Spacer()
                     Button("Copy", systemImage: "doc.on.doc") {
                         Clipboard.copy(prettyPrint ? response.prettyBody : response.rawBody)
+                        toast.show("Copied response")
                     }
                     .buttonStyle(.borderless)
                 }
                 .padding(.horizontal, Spacing.medium)
                 .padding(.top, Spacing.small)
             }
-            ScrollView([.vertical, .horizontal]) {
-                Text(response.isJSON && prettyPrint ? response.prettyBody : response.rawBody)
-                    .font(Typography.code)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Spacing.medium)
-            }
+            CodeEditor(
+                text: .constant(response.isJSON && prettyPrint ? response.prettyBody : response.rawBody),
+                isEditable: false,
+                highlightsJSON: response.isJSON
+            )
         }
     }
 

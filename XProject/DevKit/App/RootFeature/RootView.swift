@@ -6,9 +6,13 @@ import SwiftUI
 /// This is the single entry point the app shell renders. It owns the
 /// ``AppModel`` and hands each feature scene the shared `ModelContainer`.
 public struct RootView: View {
-    @State private var model = AppModel()
+    private let model: AppModel
 
-    public init() {}
+    /// - Parameter model: The app composition root, owned by the App scene so it
+    ///   is shared with the menu-bar extra.
+    public init(model: AppModel) {
+        self.model = model
+    }
 
     public var body: some View {
         @Bindable var model = model
@@ -31,9 +35,11 @@ public struct RootView: View {
         .frame(minWidth: 960, minHeight: 600)
         .background(commandPaletteHotkey)
         .overlay { CommandPaletteOverlay(store: model.commandPalette) }
+        .overlay { ToastOverlay(center: model.toastCenter) }
         .tint(theme.accentColor)
         .preferredColorScheme(theme.appearance.colorScheme)
         .environment(\.theme, theme)
+        .environment(\.toastCenter, model.toastCenter)
         .task { await model.bootstrap() }
     }
 
@@ -113,5 +119,5 @@ public struct RootView: View {
 }
 
 #Preview {
-    RootView()
+    RootView(model: AppModel())
 }
