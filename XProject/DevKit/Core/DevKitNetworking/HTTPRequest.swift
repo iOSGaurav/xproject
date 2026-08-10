@@ -1,7 +1,7 @@
 import Foundation
 
 /// The HTTP verbs the client supports.
-public enum HTTPMethod: String, Sendable, Hashable, CaseIterable {
+public enum HTTPMethod: String, Sendable, Hashable, Codable, CaseIterable {
     case get = "GET"
     case post = "POST"
     case put = "PUT"

@@ -11,6 +11,7 @@ public enum AppSection: String, Sendable, CaseIterable, Identifiable {
     case git
     case json
     case api
+    case mock
     case network
     case database
     case firebase
@@ -34,6 +35,7 @@ public enum AppSection: String, Sendable, CaseIterable, Identifiable {
         case .git: "Git"
         case .json: "JSON"
         case .api: "API"
+        case .mock: "Mock"
         case .network: "Network"
         case .database: "Database"
         case .firebase: "Firebase"
@@ -57,6 +59,7 @@ public enum AppSection: String, Sendable, CaseIterable, Identifiable {
         case .git: "arrow.triangle.branch"
         case .json: "curlybraces"
         case .api: "network"
+        case .mock: "server.rack"
         case .network: "antenna.radiowaves.left.and.right"
         case .database: "cylinder.split.1x2"
         case .firebase: "flame"
