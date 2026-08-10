@@ -32,6 +32,7 @@ public struct JSONScene: View {
         case .schema: JSONSchemaView(store: store)
         case .diff: JSONDiffView(store: store)
         case .convert: JSONConvertView(store: store)
+        case .model: JSONModelView(store: store)
         }
     }
 }

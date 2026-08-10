@@ -9,6 +9,7 @@ enum JSONTool: String, CaseIterable, Identifiable, Hashable {
     case schema
     case diff
     case convert
+    case model
 
     var id: String { rawValue }
 
@@ -21,6 +22,7 @@ enum JSONTool: String, CaseIterable, Identifiable, Hashable {
         case .schema: "Schema Validation"
         case .diff: "Diff"
         case .convert: "Convert"
+        case .model: "Models"
         }
     }
 
@@ -33,6 +35,7 @@ enum JSONTool: String, CaseIterable, Identifiable, Hashable {
         case .schema: "checkmark.seal"
         case .diff: "arrow.left.arrow.right"
         case .convert: "arrow.2.squarepath"
+        case .model: "curlybraces.square"
         }
     }
 
@@ -45,13 +48,14 @@ enum JSONTool: String, CaseIterable, Identifiable, Hashable {
         case .schema: "Validate against a JSON Schema."
         case .diff: "Compare two JSON documents."
         case .convert: "Translate to and from YAML, XML, and CSV."
+        case .model: "Generate typed models in Swift, Kotlin, TypeScript, and more."
         }
     }
 
     var category: Category {
         switch self {
         case .viewer, .editor: .inspect
-        case .formatter, .convert: .transform
+        case .formatter, .convert, .model: .transform
         case .path, .schema, .diff: .analyze
         }
     }
