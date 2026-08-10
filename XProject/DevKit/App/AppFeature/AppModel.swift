@@ -26,6 +26,8 @@ public final class AppModel {
     /// The mock server store. Owned here so a running server and its request log
     /// survive navigating away from the Mock section.
     public let mockServerStore = MockEndpointStore()
+    /// The app-wide transient toast presenter.
+    public let toastCenter = ToastCenter()
     public var selectedSection: AppSection = .workspaces
 
     /// Non-nil when the on-disk store failed and an in-memory fallback is in use.
@@ -36,15 +38,15 @@ public final class AppModel {
     public init() {
         if let container = try? AppSchema.makeContainer() {
             self.container = container
-            self.storageWarning = nil
+            storageWarning = nil
         } else {
             // Last-resort fallback so the app still launches; data won't persist.
-            self.container = Self.makeInMemoryContainerOrCrash()
-            self.storageWarning = "The on-disk data store could not be opened; changes will not be saved."
+            container = Self.makeInMemoryContainerOrCrash()
+            storageWarning = "The on-disk data store could not be opened; changes will not be saved."
         }
-        self.pluginRegistry = PluginRegistry(hostVersion: Self.hostVersion)
-        self.settingsStore = SettingsStore(
-            repository: SwiftDataSettingsRepository(modelContainer: self.container),
+        pluginRegistry = PluginRegistry(hostVersion: Self.hostVersion)
+        settingsStore = SettingsStore(
+            repository: SwiftDataSettingsRepository(modelContainer: container),
             secureStore: KeychainSecureStore()
         )
         logger.info("AppModel initialized (\(AppSchema.models.count) models).")

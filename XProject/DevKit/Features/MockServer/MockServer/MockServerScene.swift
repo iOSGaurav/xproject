@@ -59,6 +59,7 @@ public struct MockServerScene: View {
 private struct MockServerBar: View {
     @Bindable var store: MockEndpointStore
     @Binding var showProxy: Bool
+    @Environment(\.toastCenter) private var toast
 
     var body: some View {
         HStack(spacing: Spacing.medium) {
@@ -107,8 +108,11 @@ private struct MockServerBar: View {
     private func urlChip(_ url: String) -> some View {
         HStack(spacing: Spacing.xxSmall) {
             Text(url).font(Typography.codeSmall)
-            Button("Copy", systemImage: "doc.on.doc") { Clipboard.copy(url) }
-                .buttonStyle(.borderless).labelStyle(.iconOnly).controlSize(.small)
+            Button("Copy", systemImage: "doc.on.doc") {
+                Clipboard.copy(url)
+                toast.show("Copied URL")
+            }
+            .buttonStyle(.borderless).labelStyle(.iconOnly).controlSize(.small)
         }
         .padding(.horizontal, Spacing.small)
         .padding(.vertical, Spacing.xxSmall)
@@ -203,6 +207,7 @@ private struct MockEndpointEditor: View {
     @Binding var endpoint: MockEndpoint
     let store: MockEndpointStore
     @State private var activeResponseID: UUID?
+    @Environment(\.toastCenter) private var toast
 
     private var activeIndex: Int {
         endpoint.responses.firstIndex { $0.id == activeResponseID } ?? 0
@@ -253,7 +258,10 @@ private struct MockEndpointEditor: View {
             }
 
             Section("Actions") {
-                Button("Copy as cURL", systemImage: "terminal") { Clipboard.copy(store.curl(for: endpoint)) }
+                Button("Copy as cURL", systemImage: "terminal") {
+                    Clipboard.copy(store.curl(for: endpoint))
+                    toast.show("Copied cURL")
+                }
                 Button("Test Endpoint", systemImage: "play.circle") {
                     let endpoint = endpoint
                     Task { await store.test(endpoint) }
@@ -304,6 +312,7 @@ private struct MockResponseEditor: View {
     let showWeight: Bool
     let store: MockEndpointStore
     let endpointID: UUID
+    @Environment(\.toastCenter) private var toast
 
     var body: some View {
         TextField("Response Name", text: $response.name)
@@ -318,9 +327,8 @@ private struct MockResponseEditor: View {
         .pickerStyle(.segmented)
 
         if response.source == .inline {
-            TextEditor(text: $response.inlineBody)
-                .font(Typography.code)
-                .frame(minHeight: 120)
+            CodeEditor(text: $response.inlineBody, highlightsJSON: response.contentType.contains("json"))
+                .frame(minHeight: 140)
                 .overlay(RoundedRectangle(cornerRadius: Radius.small).strokeBorder(Palette.separator, lineWidth: 1))
             HStack {
                 if response.contentType.contains("json") {
@@ -329,6 +337,8 @@ private struct MockResponseEditor: View {
                           tint: valid ? Palette.success : Palette.danger)
                 }
                 Spacer()
+                Button("Format", systemImage: "wand.and.stars") { formatBody() }
+                    .buttonStyle(.borderless)
                 Button("Save to File…", systemImage: "square.and.arrow.down") {
                     store.saveBodyToFile(endpointID: endpointID, responseID: response.id)
                 }
@@ -363,6 +373,15 @@ private struct MockResponseEditor: View {
             }
             Button("Add Header", systemImage: "plus") { response.headers.append(MockHeader()) }
                 .buttonStyle(.borderless)
+        }
+    }
+
+    private func formatBody() {
+        if let pretty = JSONFormatter.prettyPrinted(response.inlineBody) {
+            response.inlineBody = pretty
+            toast.show("Formatted JSON")
+        } else {
+            toast.show("Invalid JSON", systemImage: "xmark.circle.fill", tint: .danger)
         }
     }
 }
