@@ -33,7 +33,7 @@ public final class MockEndpointStore {
     private let logger = DevKitLogger(category: .network)
     private var persistTask: Task<Void, Never>?
 
-    private static let logLimit = 200
+    private static let logLimit = 1000
 
     public init() {
         load()
