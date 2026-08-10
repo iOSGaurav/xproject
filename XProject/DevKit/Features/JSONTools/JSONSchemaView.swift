@@ -4,9 +4,14 @@ import SwiftUI
 /// (subset) and list any violations by path.
 struct JSONSchemaView: View {
     @Bindable var store: JSONStore
+    @Environment(\.toastCenter) private var toast
 
     var body: some View {
         JSONToolLayout(tool: .schema) {
+            HStack {
+                Spacer()
+                Button("Generate Schema from Document", systemImage: "wand.and.stars", action: generateSchema)
+            }
             HStack(alignment: .top, spacing: Spacing.large) {
                 JSONEditorField(title: "Document", text: $store.schemaSubjectText, minHeight: 300)
                     .frame(maxWidth: .infinity)
@@ -15,6 +20,15 @@ struct JSONSchemaView: View {
             }
             Text("Result").font(Typography.headline)
             result
+        }
+    }
+
+    private func generateSchema() {
+        if case let .success(value) = JSONStore.parse(store.schemaSubjectText) {
+            store.schemaText = JSONSchemaGenerator.generate(from: value)
+            toast.show("Generated JSON Schema")
+        } else {
+            toast.show("Enter valid JSON in the Document first", systemImage: "exclamationmark.triangle.fill", tint: .warning)
         }
     }
 
@@ -58,7 +72,7 @@ struct JSONSchemaView: View {
         }
     }
 
-    private func labeled<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func labeled(_ title: String, @ViewBuilder content: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: Spacing.xxSmall) {
             Text(title).font(Typography.caption).foregroundStyle(.secondary)
             content()
